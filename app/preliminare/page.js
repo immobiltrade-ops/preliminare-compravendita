@@ -4,6 +4,33 @@ import { useState } from 'react'
 import { createClient } from '../lib/supabase'
 import { useRouter } from 'next/navigation'
 
+const tipiImmobile = [
+  {
+    value: 'appartamento',
+    emoji: '🏢',
+    label: 'Appartamento',
+    desc: 'Con parti condominiali, garage, cantina',
+  },
+  {
+    value: 'villa',
+    emoji: '🏡',
+    label: 'Villa / Casa indipendente',
+    desc: 'Con terreno, più livelli, corpi staccati',
+  },
+  {
+    value: 'villetta_schiera',
+    emoji: '🏘️',
+    label: 'Villetta a schiera',
+    desc: 'Adiacente ad altre unità, giardino privato',
+  },
+  {
+    value: 'casa_corte',
+    emoji: '🏚️',
+    label: 'Casa di corte',
+    desc: 'Struttura rurale o di corte, anche rustici',
+  },
+]
+
 export default function NuovoPreliminare() {
   const [tipo, setTipo] = useState('')
   const [caricamento, setCaricamento] = useState(false)
@@ -22,7 +49,7 @@ export default function NuovoPreliminare() {
         tipo,
         stato: 'bozza',
         dati: {},
-        created_by: user.id
+        created_by: user.id,
       })
       .select()
       .single()
@@ -58,35 +85,21 @@ export default function NuovoPreliminare() {
         </p>
 
         <div className="grid grid-cols-2 gap-4 mb-8">
-          <button
-            onClick={() => setTipo('appartamento')}
-            className={`p-6 rounded-xl border-2 text-left transition-all ${
-              tipo === 'appartamento'
-                ? 'border-blue-600 bg-blue-50'
-                : 'border-gray-200 bg-white hover:border-gray-300'
-            }`}
-          >
-            <div className="text-3xl mb-3">🏢</div>
-            <div className="font-semibold text-gray-800">Appartamento</div>
-            <div className="text-sm text-gray-500 mt-1">
-              Con parti condominiali, garage, cantina
-            </div>
-          </button>
-
-          <button
-            onClick={() => setTipo('villa')}
-            className={`p-6 rounded-xl border-2 text-left transition-all ${
-              tipo === 'villa'
-                ? 'border-blue-600 bg-blue-50'
-                : 'border-gray-200 bg-white hover:border-gray-300'
-            }`}
-          >
-            <div className="text-3xl mb-3">🏡</div>
-            <div className="font-semibold text-gray-800">Villa / Casa indipendente</div>
-            <div className="text-sm text-gray-500 mt-1">
-              Con terreno, più livelli, corpi staccati
-            </div>
-          </button>
+          {tipiImmobile.map(t => (
+            <button
+              key={t.value}
+              onClick={() => setTipo(t.value)}
+              className={`p-6 rounded-xl border-2 text-left transition-all ${
+                tipo === t.value
+                  ? 'border-blue-600 bg-blue-50'
+                  : 'border-gray-200 bg-white hover:border-gray-300'
+              }`}
+            >
+              <div className="text-3xl mb-3">{t.emoji}</div>
+              <div className="font-semibold text-gray-800">{t.label}</div>
+              <div className="text-sm text-gray-500 mt-1">{t.desc}</div>
+            </button>
+          ))}
         </div>
 
         <button

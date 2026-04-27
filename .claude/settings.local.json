@@ -5,7 +5,10 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git push *)",
-      "Bash(git config *)"
+      "Bash(git config *)",
+      "Bash(npx supabase@latest *)",
+      "Bash(curl *)",
+      "Bash(npx vercel *)"
     ]
   }
 }

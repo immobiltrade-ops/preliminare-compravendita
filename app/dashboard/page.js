@@ -33,6 +33,13 @@ export default function Dashboard() {
     router.push('/login')
   }
 
+  async function eliminaPreliminate(id) {
+    if (!window.confirm("Sei sicuro di voler eliminare questo preliminare? L'operazione è irreversibile.")) return
+    const { error } = await supabase.from('preliminari').delete().eq('id', id)
+    if (error) { alert('Errore durante l\'eliminazione: ' + error.message); return }
+    setPreliminari(prev => prev.filter(p => p.id !== id))
+  }
+
   const badge = (stato) => stato === 'completato'
     ? 'bg-green-100 text-green-800'
     : 'bg-yellow-100 text-yellow-800'
@@ -107,6 +114,12 @@ export default function Dashboard() {
                     className="text-sm text-blue-600 hover:text-blue-800"
                   >
                     Apri →
+                  </button>
+                  <button
+                    onClick={() => eliminaPreliminate(p.id)}
+                    className="text-xs bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded"
+                  >
+                    Elimina
                   </button>
                 </div>
               </div>

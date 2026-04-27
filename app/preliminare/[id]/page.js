@@ -36,6 +36,8 @@ const newAcquirente = () => ({
   via_residenza: '',
   civico_residenza: '',
   stato_civile: 'celibe/nubile',
+  quota: '',
+  diritto: 'piena proprieta',
 })
 
 const newNceu = () => ({
@@ -222,12 +224,10 @@ export default function DettaglioPreliminarePage() {
   const [generandoPdf, setGenerandoPdf] = useState(false)
   const [generandoWord, setGenerandoWord] = useState(false)
 
-  // Ref per accedere sempre all'ultimo valore del contratto nei timeout
   const contrattoRef = useRef(contratto)
   const saveTimerRef = useRef(null)
   const contrattoPrecedenteRef = useRef(null)
 
-  // Mantieni contrattoRef sincronizzato con lo state
   useEffect(() => {
     contrattoRef.current = contratto
   }, [contratto])
@@ -359,7 +359,8 @@ export default function DettaglioPreliminarePage() {
         const isTitolo =
           riga.startsWith('Art.') ||
           riga.startsWith('ARTICOLO') ||
-          riga.startsWith('PREMESSA')
+          riga.startsWith('PREMESSA') ||
+          riga.startsWith('CONTRATTO PRELIMINARE')
         return {
           text: riga,
           bold: isTitolo,
@@ -729,6 +730,25 @@ export default function DettaglioPreliminarePage() {
                 label="Civico"
                 value={a.civico_residenza}
                 onChange={val => aggiornaArray('acquirenti', i, 'civico_residenza', val)}
+              />
+            </Grid2>
+
+            <Grid2>
+              <Input
+                label="Quota (es. 1/2)"
+                value={a.quota}
+                placeholder="es. 1/1, 1/2"
+                onChange={val => aggiornaArray('acquirenti', i, 'quota', val)}
+              />
+              <Select
+                label="Diritto acquistato"
+                value={a.diritto}
+                onChange={val => aggiornaArray('acquirenti', i, 'diritto', val)}
+                options={[
+                  { value: 'piena proprieta', label: 'Piena proprietà' },
+                  { value: 'nuda proprieta',  label: 'Nuda proprietà' },
+                  { value: 'usufrutto',        label: 'Usufrutto' },
+                ]}
               />
             </Grid2>
           </div>
@@ -1324,7 +1344,7 @@ export default function DettaglioPreliminarePage() {
             onClick={() => router.push('/dashboard')}
             className="text-blue-600 underline text-sm"
           >
-            ← Torna alla dashboard
+            Torna alla dashboard
           </button>
         </div>
       </div>
@@ -1340,11 +1360,11 @@ export default function DettaglioPreliminarePage() {
   }
 
   const tipoLabel =
-    tipo === 'appartamento'
-      ? 'Appartamento'
-      : tipo === 'villa'
-      ? 'Villa / Villetta'
-      : tipo || 'Preliminare'
+    tipo === 'appartamento'      ? 'Appartamento' :
+    tipo === 'villa'             ? 'Villa / Casa indipendente' :
+    tipo === 'villetta_schiera'  ? 'Villetta a schiera' :
+    tipo === 'casa_corte'        ? 'Casa di corte' :
+    tipo || 'Preliminare'
 
   // ─────────────────────────────────────────────────────────────────────────
   // Render principale
@@ -1353,11 +1373,10 @@ export default function DettaglioPreliminarePage() {
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
 
-      {/* ── Header sticky ── */}
+      {/* Header sticky */}
       <header className="sticky top-0 z-10 bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
         <div className="flex items-center justify-between">
 
-          {/* Sinistra: navigazione + titolo + badge */}
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => router.push('/dashboard')}
@@ -1381,7 +1400,6 @@ export default function DettaglioPreliminarePage() {
             )}
           </div>
 
-          {/* Destra: bottoni azione */}
           <div className="flex items-center gap-2 flex-shrink-0 ml-4">
             <button
               onClick={() => salva()}
@@ -1407,7 +1425,7 @@ export default function DettaglioPreliminarePage() {
         </div>
       </header>
 
-      {/* ── Body: sidebar + contenuto ── */}
+      {/* Body: sidebar + contenuto */}
       <div className="flex flex-1 overflow-hidden">
 
         {/* Sidebar */}
