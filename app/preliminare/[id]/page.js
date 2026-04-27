@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { createClient } from '../../lib/supabase'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Factory functions — oggetti vuoti per array dinamici
+// Factory functions
 // ─────────────────────────────────────────────────────────────────────────────
 
 const newVenditore = () => ({
@@ -20,6 +20,8 @@ const newVenditore = () => ({
   num_documento: '',
   via_residenza: '',
   civico_residenza: '',
+  comune_residenza: '',
+  prov_residenza: '',
   quota: '',
   diritto: 'piena proprieta',
 })
@@ -35,6 +37,8 @@ const newAcquirente = () => ({
   num_documento: '',
   via_residenza: '',
   civico_residenza: '',
+  comune_residenza: '',
+  prov_residenza: '',
   stato_civile: 'celibe/nubile',
   quota: '',
   diritto: 'piena proprieta',
@@ -53,20 +57,17 @@ const newAssegno = () => ({
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Stato iniziale contratto (corrisponde alla colonna dati jsonb)
+// Stato iniziale contratto
 // ─────────────────────────────────────────────────────────────────────────────
 
 const datiIniziali = {
-  // Venditori
   venditori: [],
   venditori_comune_residenza: '',
   venditori_prov_residenza: '',
   venditori_regime_patrimoniale: 'separazione dei beni',
-  // Acquirenti
   acquirenti: [],
   acquirenti_comune_residenza: '',
   acquirenti_prov_residenza: '',
-  // Immobile
   immobile_comune: '',
   immobile_via: '',
   immobile_civico: '',
@@ -75,21 +76,16 @@ const datiIniziali = {
   immobile_pertinenze: '',
   immobile_confini: '',
   immobile_eccezioni: '',
-  // Catasto
   cat_comune: '',
   cat_foglio_num: '',
   cat_foglio_lettere: '',
   nceu: [],
   nct: [],
-  // Provenienza
   provenienze: [],
-  // Urbanistica
   titoli: [],
-  // APE
   ape_classe: '',
   ape_codice: '',
   ape_scadenza: '',
-  // Prezzo
   prezzo_totale_euro: '',
   prezzo_totale_lettere: '',
   caparra_totale_euro: '',
@@ -97,26 +93,23 @@ const datiIniziali = {
   saldo_euro: '',
   saldo_lettere: '',
   assegni: [],
-  // Rogito
   rogito_data_limite: '',
   notaio_cognome_nome: '',
   notaio_comune: '',
   notaio_via: '',
   preliminare_luogo: 'Galliate',
   preliminare_data: '',
-  // Urbanistica - Agibilità
   agibilita_situazione: 'presente',
   agibilita_comune: '',
   agibilita_data: '',
   agibilita_protocollo: '',
   agibilita_oneri_carico: 'Venditrice',
-  // Fiscale
   regime_fiscale: 'registro',
   detrazioni_condizione: 'non si trasmette',
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Definizione sezioni sidebar
+// Sezioni sidebar
 // ─────────────────────────────────────────────────────────────────────────────
 
 const sezioni = [
@@ -133,7 +126,7 @@ const sezioni = [
 ]
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Componenti UI riutilizzabili
+// Componenti UI
 // ─────────────────────────────────────────────────────────────────────────────
 
 function Input({ label, value, onChange, type = 'text', placeholder = '' }) {
@@ -232,8 +225,6 @@ export default function DettaglioPreliminarePage() {
     contrattoRef.current = contratto
   }, [contratto])
 
-  // ── Caricamento iniziale dati da Supabase ────────────────────────────────
-
   useEffect(() => {
     async function carica() {
       const { data, error } = await supabase
@@ -256,47 +247,28 @@ export default function DettaglioPreliminarePage() {
     carica()
   }, [id])
 
-  // ── Auto-salvataggio ogni 2 secondi dopo una modifica ───────────────────
-
   useEffect(() => {
     if (!caricato) return
-
     const corrente = JSON.stringify(contratto)
     if (corrente === contrattoPrecedenteRef.current) return
-
     setSalvato(false)
-
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = setTimeout(() => {
-      salva()
-    }, 2000)
-
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    }
+    saveTimerRef.current = setTimeout(() => { salva() }, 2000)
+    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current) }
   }, [contratto, caricato])
-
-  // ── Funzione di salvataggio ──────────────────────────────────────────────
 
   async function salva() {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-
     const daUsare = contrattoRef.current
     const { error } = await supabase
       .from('preliminari')
-      .update({
-        dati: daUsare,
-        aggiornato_il: new Date().toISOString(),
-      })
+      .update({ dati: daUsare, aggiornato_il: new Date().toISOString() })
       .eq('id', id)
-
     if (!error) {
       contrattoPrecedenteRef.current = JSON.stringify(daUsare)
       setSalvato(true)
     }
   }
-
-  // ── Helper per aggiornare lo state ────────────────────────────────────────
 
   function aggiorna(campo, valore) {
     setContratto(prev => ({ ...prev, [campo]: valore }))
@@ -333,8 +305,6 @@ export default function DettaglioPreliminarePage() {
     })
   }
 
-  // ── Generazione PDF (pdfmake lato client) ────────────────────────────────
-
   async function generaPdf() {
     setGenerandoPdf(true)
     try {
@@ -343,7 +313,6 @@ export default function DettaglioPreliminarePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dati: contratto, tipo }),
       })
-
       if (!res.ok) throw new Error(`Errore API genera-pdf: ${res.status}`)
       const { testo } = await res.json()
 
@@ -358,9 +327,8 @@ export default function DettaglioPreliminarePage() {
         if (!riga.trim()) return { text: ' ', margin: [0, 3] }
         const isTitolo =
           riga.startsWith('Art.') ||
-          riga.startsWith('ARTICOLO') ||
-          riga.startsWith('PREMESSA') ||
-          riga.startsWith('CONTRATTO PRELIMINARE')
+          riga.startsWith('CONTRATTO PRELIMINARE') ||
+          riga.startsWith('LETTO, CONFERMATO')
         return {
           text: riga,
           bold: isTitolo,
@@ -369,15 +337,10 @@ export default function DettaglioPreliminarePage() {
         }
       })
 
-      const nomeVenditore =
-        contratto.venditori?.[0]?.cognome_nome?.split(' ')[0] || 'Venditore'
-      const dataOggi = new Date()
-        .toLocaleDateString('it-IT')
-        .replace(/\//g, '-')
-      const nomiVenditori =
-        contratto.venditori?.map(v => v.cognome_nome).filter(Boolean).join(' — ') || ''
-      const nomiAcquirenti =
-        contratto.acquirenti?.map(a => a.cognome_nome).filter(Boolean).join(' — ') || ''
+      const nomeVenditore = contratto.venditori?.[0]?.cognome_nome?.split(' ')[0] || 'Venditore'
+      const dataOggi = new Date().toLocaleDateString('it-IT').replace(/\//g, '-')
+      const nomiVenditori = contratto.venditori?.map(v => v.cognome_nome).filter(Boolean).join(' — ') || ''
+      const nomiAcquirenti = contratto.acquirenti?.map(a => a.cognome_nome).filter(Boolean).join(' — ') || ''
 
       const docDef = {
         pageSize: 'A4',
@@ -385,52 +348,26 @@ export default function DettaglioPreliminarePage() {
         defaultStyle: { fontSize: 10 },
         header: (currentPage, pageCount) => ({
           columns: [
-            {
-              text: `Data: ${dataOggi}`,
-              fontSize: 8,
-              color: '#666666',
-              margin: [60, 20, 0, 0],
-            },
-            {
-              text: `Pag. ${currentPage} / ${pageCount}`,
-              fontSize: 8,
-              color: '#666666',
-              alignment: 'right',
-              margin: [0, 20, 60, 0],
-            },
+            { text: `Data: ${dataOggi}`, fontSize: 8, color: '#666666', margin: [60, 20, 0, 0] },
+            { text: `Pag. ${currentPage} / ${pageCount}`, fontSize: 8, color: '#666666', alignment: 'right', margin: [0, 20, 60, 0] },
           ],
         }),
         footer: () => ({
           columns: [
-            {
-              text: nomiVenditori ? `Venditori: ${nomiVenditori}` : '',
-              fontSize: 7,
-              color: '#999999',
-              margin: [60, 0, 0, 20],
-            },
-            {
-              text: nomiAcquirenti ? `Acquirenti: ${nomiAcquirenti}` : '',
-              fontSize: 7,
-              color: '#999999',
-              alignment: 'right',
-              margin: [0, 0, 60, 20],
-            },
+            { text: nomiVenditori ? `Venditori: ${nomiVenditori}` : '', fontSize: 7, color: '#999999', margin: [60, 0, 0, 20] },
+            { text: nomiAcquirenti ? `Acquirenti: ${nomiAcquirenti}` : '', fontSize: 7, color: '#999999', alignment: 'right', margin: [0, 0, 60, 20] },
           ],
         }),
         content,
       }
 
-      pdfMake
-        .createPdf(docDef)
-        .download(`preliminare_${nomeVenditore}_${dataOggi}.pdf`)
+      pdfMake.createPdf(docDef).download(`preliminare_${nomeVenditore}_${dataOggi}.pdf`)
     } catch (err) {
       alert('Errore nella generazione del PDF: ' + err.message)
     } finally {
       setGenerandoPdf(false)
     }
   }
-
-  // ── Generazione Word / Docx ──────────────────────────────────────────────
 
   async function generaWord() {
     setGenerandoWord(true)
@@ -440,20 +377,13 @@ export default function DettaglioPreliminarePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ formato: 'bollo', dati: contratto, tipo }),
       })
-
       if (!res.ok) throw new Error(`Errore API genera-docx: ${res.status}`)
-
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-
-      const nomeVenditore =
-        contratto.venditori?.[0]?.cognome_nome?.split(' ')[0] || 'Venditore'
-      const dataOggi = new Date()
-        .toLocaleDateString('it-IT')
-        .replace(/\//g, '-')
-
+      const nomeVenditore = contratto.venditori?.[0]?.cognome_nome?.split(' ')[0] || 'Venditore'
+      const dataOggi = new Date().toLocaleDateString('it-IT').replace(/\//g, '-')
       a.download = `preliminare_${nomeVenditore}_${dataOggi}.docx`
       a.click()
       URL.revokeObjectURL(url)
@@ -465,7 +395,7 @@ export default function DettaglioPreliminarePage() {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Render delle 10 sezioni
+  // Render sezioni
   // ─────────────────────────────────────────────────────────────────────────
 
   function renderVenditori() {
@@ -474,20 +404,10 @@ export default function DettaglioPreliminarePage() {
         <SezioneTitle>Venditori</SezioneTitle>
 
         {(contratto.venditori || []).map((v, i) => (
-          <div
-            key={i}
-            className="bg-white border border-gray-200 rounded-lg p-4 mb-4"
-          >
+          <div key={i} className="bg-white border border-gray-200 rounded-lg p-4 mb-4">
             <div className="flex justify-between items-center mb-3">
-              <span className="text-sm font-semibold text-gray-700">
-                Venditore {i + 1}
-              </span>
-              <button
-                onClick={() => rimuoviDallaLista('venditori', i)}
-                className="text-red-500 text-xs hover:text-red-700 font-medium"
-              >
-                Rimuovi
-              </button>
+              <span className="text-sm font-semibold text-gray-700">Venditore {i + 1}</span>
+              <button onClick={() => rimuoviDallaLista('venditori', i)} className="text-red-500 text-xs hover:text-red-700 font-medium">Rimuovi</button>
             </div>
 
             <Select
@@ -503,11 +423,7 @@ export default function DettaglioPreliminarePage() {
             />
 
             <Grid2>
-              <Input
-                label="Cognome e Nome"
-                value={v.cognome_nome}
-                onChange={val => aggiornaArray('venditori', i, 'cognome_nome', val)}
-              />
+              <Input label="Cognome e Nome" value={v.cognome_nome} onChange={val => aggiornaArray('venditori', i, 'cognome_nome', val)} />
               <Select
                 label="Genere"
                 value={v.genere}
@@ -520,67 +436,33 @@ export default function DettaglioPreliminarePage() {
             </Grid2>
 
             <Grid3>
-              <Input
-                label="Luogo di nascita"
-                value={v.luogo_nascita}
-                onChange={val => aggiornaArray('venditori', i, 'luogo_nascita', val)}
-              />
-              <Input
-                label="Prov."
-                value={v.prov_nascita}
-                onChange={val => aggiornaArray('venditori', i, 'prov_nascita', val)}
-              />
-              <Input
-                label="Data di nascita"
-                type="date"
-                value={v.data_nascita}
-                onChange={val => aggiornaArray('venditori', i, 'data_nascita', val)}
-              />
+              <Input label="Luogo di nascita" value={v.luogo_nascita} onChange={val => aggiornaArray('venditori', i, 'luogo_nascita', val)} />
+              <Input label="Prov." value={v.prov_nascita} onChange={val => aggiornaArray('venditori', i, 'prov_nascita', val)} />
+              <Input label="Data di nascita" type="date" value={v.data_nascita} onChange={val => aggiornaArray('venditori', i, 'data_nascita', val)} />
             </Grid3>
 
             <Grid2>
-              <Input
-                label="Codice Fiscale"
-                value={v.codice_fiscale}
-                onChange={val => aggiornaArray('venditori', i, 'codice_fiscale', val)}
-              />
-              <Input
-                label="Tipo documento"
-                value={v.tipo_documento}
-                placeholder="es. C.I., Passaporto"
-                onChange={val => aggiornaArray('venditori', i, 'tipo_documento', val)}
-              />
+              <Input label="Codice Fiscale" value={v.codice_fiscale} onChange={val => aggiornaArray('venditori', i, 'codice_fiscale', val)} />
+              <Input label="Tipo documento" value={v.tipo_documento} placeholder="es. C.I., Passaporto" onChange={val => aggiornaArray('venditori', i, 'tipo_documento', val)} />
             </Grid2>
 
             <Grid2>
-              <Input
-                label="N° documento"
-                value={v.num_documento}
-                onChange={val => aggiornaArray('venditori', i, 'num_documento', val)}
-              />
+              <Input label="N° documento" value={v.num_documento} onChange={val => aggiornaArray('venditori', i, 'num_documento', val)} />
               <div />
             </Grid2>
 
             <Grid2>
-              <Input
-                label="Via residenza"
-                value={v.via_residenza}
-                onChange={val => aggiornaArray('venditori', i, 'via_residenza', val)}
-              />
-              <Input
-                label="Civico"
-                value={v.civico_residenza}
-                onChange={val => aggiornaArray('venditori', i, 'civico_residenza', val)}
-              />
+              <Input label="Via residenza" value={v.via_residenza} onChange={val => aggiornaArray('venditori', i, 'via_residenza', val)} />
+              <Input label="Civico" value={v.civico_residenza} onChange={val => aggiornaArray('venditori', i, 'civico_residenza', val)} />
             </Grid2>
 
             <Grid2>
-              <Input
-                label="Quota (es. 1/2)"
-                value={v.quota}
-                placeholder="es. 1/1, 1/2"
-                onChange={val => aggiornaArray('venditori', i, 'quota', val)}
-              />
+              <Input label="Comune residenza" value={v.comune_residenza} placeholder="lascia vuoto se uguale al comune comune" onChange={val => aggiornaArray('venditori', i, 'comune_residenza', val)} />
+              <Input label="Prov. residenza" value={v.prov_residenza} onChange={val => aggiornaArray('venditori', i, 'prov_residenza', val)} />
+            </Grid2>
+
+            <Grid2>
+              <Input label="Quota (es. 1/2)" value={v.quota} placeholder="es. 1/1, 1/2" onChange={val => aggiornaArray('venditori', i, 'quota', val)} />
               <Select
                 label="Diritto"
                 value={v.diritto}
@@ -602,18 +484,11 @@ export default function DettaglioPreliminarePage() {
           + Aggiungi venditore
         </button>
 
-        <SottotitoloSezione>Dati comuni — Venditori</SottotitoloSezione>
+        <SottotitoloSezione>Comune comune — Venditori</SottotitoloSezione>
+        <p className="text-xs text-gray-400 mb-3">Usato se il singolo venditore non ha un comune individuale indicato sopra.</p>
         <Grid3>
-          <Input
-            label="Comune di residenza"
-            value={contratto.venditori_comune_residenza}
-            onChange={val => aggiorna('venditori_comune_residenza', val)}
-          />
-          <Input
-            label="Provincia"
-            value={contratto.venditori_prov_residenza}
-            onChange={val => aggiorna('venditori_prov_residenza', val)}
-          />
+          <Input label="Comune di residenza" value={contratto.venditori_comune_residenza} onChange={val => aggiorna('venditori_comune_residenza', val)} />
+          <Input label="Provincia" value={contratto.venditori_prov_residenza} onChange={val => aggiorna('venditori_prov_residenza', val)} />
           <Select
             label="Regime patrimoniale"
             value={contratto.venditori_regime_patrimoniale}
@@ -635,28 +510,14 @@ export default function DettaglioPreliminarePage() {
         <SezioneTitle>Acquirenti</SezioneTitle>
 
         {(contratto.acquirenti || []).map((a, i) => (
-          <div
-            key={i}
-            className="bg-white border border-gray-200 rounded-lg p-4 mb-4"
-          >
+          <div key={i} className="bg-white border border-gray-200 rounded-lg p-4 mb-4">
             <div className="flex justify-between items-center mb-3">
-              <span className="text-sm font-semibold text-gray-700">
-                Acquirente {i + 1}
-              </span>
-              <button
-                onClick={() => rimuoviDallaLista('acquirenti', i)}
-                className="text-red-500 text-xs hover:text-red-700 font-medium"
-              >
-                Rimuovi
-              </button>
+              <span className="text-sm font-semibold text-gray-700">Acquirente {i + 1}</span>
+              <button onClick={() => rimuoviDallaLista('acquirenti', i)} className="text-red-500 text-xs hover:text-red-700 font-medium">Rimuovi</button>
             </div>
 
             <Grid2>
-              <Input
-                label="Cognome e Nome"
-                value={a.cognome_nome}
-                onChange={val => aggiornaArray('acquirenti', i, 'cognome_nome', val)}
-              />
+              <Input label="Cognome e Nome" value={a.cognome_nome} onChange={val => aggiornaArray('acquirenti', i, 'cognome_nome', val)} />
               <Select
                 label="Genere"
                 value={a.genere}
@@ -669,50 +530,25 @@ export default function DettaglioPreliminarePage() {
             </Grid2>
 
             <Grid3>
-              <Input
-                label="Luogo di nascita"
-                value={a.luogo_nascita}
-                onChange={val => aggiornaArray('acquirenti', i, 'luogo_nascita', val)}
-              />
-              <Input
-                label="Prov."
-                value={a.prov_nascita}
-                onChange={val => aggiornaArray('acquirenti', i, 'prov_nascita', val)}
-              />
-              <Input
-                label="Data di nascita"
-                type="date"
-                value={a.data_nascita}
-                onChange={val => aggiornaArray('acquirenti', i, 'data_nascita', val)}
-              />
+              <Input label="Luogo di nascita" value={a.luogo_nascita} onChange={val => aggiornaArray('acquirenti', i, 'luogo_nascita', val)} />
+              <Input label="Prov." value={a.prov_nascita} onChange={val => aggiornaArray('acquirenti', i, 'prov_nascita', val)} />
+              <Input label="Data di nascita" type="date" value={a.data_nascita} onChange={val => aggiornaArray('acquirenti', i, 'data_nascita', val)} />
             </Grid3>
 
             <Grid2>
-              <Input
-                label="Codice Fiscale"
-                value={a.codice_fiscale}
-                onChange={val => aggiornaArray('acquirenti', i, 'codice_fiscale', val)}
-              />
-              <Input
-                label="Tipo documento"
-                value={a.tipo_documento}
-                placeholder="es. C.I., Passaporto"
-                onChange={val => aggiornaArray('acquirenti', i, 'tipo_documento', val)}
-              />
+              <Input label="Codice Fiscale" value={a.codice_fiscale} onChange={val => aggiornaArray('acquirenti', i, 'codice_fiscale', val)} />
+              <Input label="Tipo documento" value={a.tipo_documento} placeholder="es. C.I., Passaporto" onChange={val => aggiornaArray('acquirenti', i, 'tipo_documento', val)} />
             </Grid2>
 
             <Grid2>
-              <Input
-                label="N° documento"
-                value={a.num_documento}
-                onChange={val => aggiornaArray('acquirenti', i, 'num_documento', val)}
-              />
+              <Input label="N° documento" value={a.num_documento} onChange={val => aggiornaArray('acquirenti', i, 'num_documento', val)} />
               <Select
                 label="Stato civile"
                 value={a.stato_civile}
                 onChange={val => aggiornaArray('acquirenti', i, 'stato_civile', val)}
                 options={[
                   { value: 'celibe/nubile',  label: 'Celibe / Nubile' },
+                  { value: 'libero/a',       label: 'Libero/a' },
                   { value: 'coniugato/a',    label: 'Coniugato/a' },
                   { value: 'divorziato/a',   label: 'Divorziato/a' },
                   { value: 'vedovo/a',       label: 'Vedovo/a' },
@@ -721,25 +557,17 @@ export default function DettaglioPreliminarePage() {
             </Grid2>
 
             <Grid2>
-              <Input
-                label="Via residenza"
-                value={a.via_residenza}
-                onChange={val => aggiornaArray('acquirenti', i, 'via_residenza', val)}
-              />
-              <Input
-                label="Civico"
-                value={a.civico_residenza}
-                onChange={val => aggiornaArray('acquirenti', i, 'civico_residenza', val)}
-              />
+              <Input label="Via residenza" value={a.via_residenza} onChange={val => aggiornaArray('acquirenti', i, 'via_residenza', val)} />
+              <Input label="Civico" value={a.civico_residenza} onChange={val => aggiornaArray('acquirenti', i, 'civico_residenza', val)} />
             </Grid2>
 
             <Grid2>
-              <Input
-                label="Quota (es. 1/2)"
-                value={a.quota}
-                placeholder="es. 1/1, 1/2"
-                onChange={val => aggiornaArray('acquirenti', i, 'quota', val)}
-              />
+              <Input label="Comune residenza" value={a.comune_residenza} placeholder="lascia vuoto se uguale al comune comune" onChange={val => aggiornaArray('acquirenti', i, 'comune_residenza', val)} />
+              <Input label="Prov. residenza" value={a.prov_residenza} onChange={val => aggiornaArray('acquirenti', i, 'prov_residenza', val)} />
+            </Grid2>
+
+            <Grid2>
+              <Input label="Quota (es. 1/2)" value={a.quota} placeholder="es. 1/1, 1/2" onChange={val => aggiornaArray('acquirenti', i, 'quota', val)} />
               <Select
                 label="Diritto acquistato"
                 value={a.diritto}
@@ -761,18 +589,11 @@ export default function DettaglioPreliminarePage() {
           + Aggiungi acquirente
         </button>
 
-        <SottotitoloSezione>Dati comuni — Acquirenti</SottotitoloSezione>
+        <SottotitoloSezione>Comune comune — Acquirenti</SottotitoloSezione>
+        <p className="text-xs text-gray-400 mb-3">Usato se il singolo acquirente non ha un comune individuale indicato sopra.</p>
         <Grid2>
-          <Input
-            label="Comune di residenza"
-            value={contratto.acquirenti_comune_residenza}
-            onChange={val => aggiorna('acquirenti_comune_residenza', val)}
-          />
-          <Input
-            label="Provincia"
-            value={contratto.acquirenti_prov_residenza}
-            onChange={val => aggiorna('acquirenti_prov_residenza', val)}
-          />
+          <Input label="Comune di residenza" value={contratto.acquirenti_comune_residenza} onChange={val => aggiorna('acquirenti_comune_residenza', val)} />
+          <Input label="Provincia" value={contratto.acquirenti_prov_residenza} onChange={val => aggiorna('acquirenti_prov_residenza', val)} />
         </Grid2>
       </div>
     )
@@ -783,54 +604,18 @@ export default function DettaglioPreliminarePage() {
       <div>
         <SezioneTitle>Immobile</SezioneTitle>
         <Grid3>
-          <Input
-            label="Comune"
-            value={contratto.immobile_comune}
-            onChange={val => aggiorna('immobile_comune', val)}
-          />
-          <Input
-            label="Via / Indirizzo"
-            value={contratto.immobile_via}
-            onChange={val => aggiorna('immobile_via', val)}
-          />
-          <Input
-            label="Civico"
-            value={contratto.immobile_civico}
-            onChange={val => aggiorna('immobile_civico', val)}
-          />
+          <Input label="Comune" value={contratto.immobile_comune} onChange={val => aggiorna('immobile_comune', val)} />
+          <Input label="Via / Indirizzo" value={contratto.immobile_via} onChange={val => aggiorna('immobile_via', val)} />
+          <Input label="Civico" value={contratto.immobile_civico} onChange={val => aggiorna('immobile_civico', val)} />
         </Grid3>
         <Grid2>
-          <Input
-            label="Piano"
-            value={contratto.immobile_piano}
-            onChange={val => aggiorna('immobile_piano', val)}
-          />
+          <Input label="Piano" value={contratto.immobile_piano} onChange={val => aggiorna('immobile_piano', val)} />
           <div />
         </Grid2>
-        <Textarea
-          label="Composizione"
-          value={contratto.immobile_composizione}
-          onChange={val => aggiorna('immobile_composizione', val)}
-          rows={3}
-        />
-        <Textarea
-          label="Pertinenze"
-          value={contratto.immobile_pertinenze}
-          onChange={val => aggiorna('immobile_pertinenze', val)}
-          rows={3}
-        />
-        <Textarea
-          label="Confini"
-          value={contratto.immobile_confini}
-          onChange={val => aggiorna('immobile_confini', val)}
-          rows={3}
-        />
-        <Textarea
-          label="Eccezioni / Note"
-          value={contratto.immobile_eccezioni}
-          onChange={val => aggiorna('immobile_eccezioni', val)}
-          rows={3}
-        />
+        <Textarea label="Composizione" value={contratto.immobile_composizione} onChange={val => aggiorna('immobile_composizione', val)} rows={3} />
+        <Textarea label="Pertinenze" value={contratto.immobile_pertinenze} onChange={val => aggiorna('immobile_pertinenze', val)} rows={3} />
+        <Textarea label="Confini" value={contratto.immobile_confini} onChange={val => aggiorna('immobile_confini', val)} rows={3} />
+        <Textarea label="Eccezioni / Note" value={contratto.immobile_eccezioni} onChange={val => aggiorna('immobile_eccezioni', val)} rows={3} />
       </div>
     )
   }
@@ -840,131 +625,49 @@ export default function DettaglioPreliminarePage() {
       <div>
         <SezioneTitle>Catasto</SezioneTitle>
         <Grid3>
-          <Input
-            label="Comune catastale"
-            value={contratto.cat_comune}
-            onChange={val => aggiorna('cat_comune', val)}
-          />
-          <Input
-            label="Foglio (numero)"
-            value={contratto.cat_foglio_num}
-            onChange={val => aggiorna('cat_foglio_num', val)}
-          />
-          <Input
-            label="Foglio (lettere)"
-            value={contratto.cat_foglio_lettere}
-            onChange={val => aggiorna('cat_foglio_lettere', val)}
-          />
+          <Input label="Comune catastale" value={contratto.cat_comune} onChange={val => aggiorna('cat_comune', val)} />
+          <Input label="Foglio (numero)" value={contratto.cat_foglio_num} onChange={val => aggiorna('cat_foglio_num', val)} />
+          <Input label="Foglio (lettere)" value={contratto.cat_foglio_lettere} onChange={val => aggiorna('cat_foglio_lettere', val)} />
         </Grid3>
 
         <SottotitoloSezione>NCEU — Catasto Urbano</SottotitoloSezione>
         {(contratto.nceu || []).map((n, i) => (
-          <div
-            key={i}
-            className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-3"
-          >
+          <div key={i} className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-3">
             <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-medium text-gray-500">
-                Unità immobiliare {i + 1}
-              </span>
-              <button
-                onClick={() => rimuoviDallaLista('nceu', i)}
-                className="text-red-500 text-xs hover:text-red-700"
-              >
-                Rimuovi
-              </button>
+              <span className="text-xs font-medium text-gray-500">Unità immobiliare {i + 1}</span>
+              <button onClick={() => rimuoviDallaLista('nceu', i)} className="text-red-500 text-xs hover:text-red-700">Rimuovi</button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <Input
-                label="Mappale"
-                value={n.mappale}
-                onChange={val => aggiornaArray('nceu', i, 'mappale', val)}
-              />
-              <Input
-                label="Sub"
-                value={n.sub}
-                onChange={val => aggiornaArray('nceu', i, 'sub', val)}
-              />
-              <Input
-                label="Categoria"
-                value={n.cat}
-                onChange={val => aggiornaArray('nceu', i, 'cat', val)}
-              />
-              <Input
-                label="Classe"
-                value={n.classe}
-                onChange={val => aggiornaArray('nceu', i, 'classe', val)}
-              />
-              <Input
-                label="Consistenza"
-                value={n.consistenza}
-                onChange={val => aggiornaArray('nceu', i, 'consistenza', val)}
-              />
-              <Input
-                label="Rendita €"
-                value={n.rendita}
-                onChange={val => aggiornaArray('nceu', i, 'rendita', val)}
-              />
+              <Input label="Mappale" value={n.mappale} onChange={val => aggiornaArray('nceu', i, 'mappale', val)} />
+              <Input label="Sub" value={n.sub} onChange={val => aggiornaArray('nceu', i, 'sub', val)} />
+              <Input label="Categoria" value={n.cat} onChange={val => aggiornaArray('nceu', i, 'cat', val)} />
+              <Input label="Classe" value={n.classe} onChange={val => aggiornaArray('nceu', i, 'classe', val)} />
+              <Input label="Consistenza" value={n.consistenza} onChange={val => aggiornaArray('nceu', i, 'consistenza', val)} />
+              <Input label="Rendita €" value={n.rendita} onChange={val => aggiornaArray('nceu', i, 'rendita', val)} />
             </div>
           </div>
         ))}
-        <button
-          onClick={() => aggiungiAllaLista('nceu', newNceu)}
-          className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mb-5"
-        >
+        <button onClick={() => aggiungiAllaLista('nceu', newNceu)} className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mb-5">
           + Aggiungi NCEU
         </button>
 
         <SottotitoloSezione>NCT — Catasto Terreni</SottotitoloSezione>
         {(contratto.nct || []).map((n, i) => (
-          <div
-            key={i}
-            className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-3"
-          >
+          <div key={i} className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-3">
             <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-medium text-gray-500">
-                Particella {i + 1}
-              </span>
-              <button
-                onClick={() => rimuoviDallaLista('nct', i)}
-                className="text-red-500 text-xs hover:text-red-700"
-              >
-                Rimuovi
-              </button>
+              <span className="text-xs font-medium text-gray-500">Particella {i + 1}</span>
+              <button onClick={() => rimuoviDallaLista('nct', i)} className="text-red-500 text-xs hover:text-red-700">Rimuovi</button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <Input
-                label="Mappale"
-                value={n.mappale}
-                onChange={val => aggiornaArray('nct', i, 'mappale', val)}
-              />
-              <Input
-                label="Sub"
-                value={n.sub}
-                onChange={val => aggiornaArray('nct', i, 'sub', val)}
-              />
-              <Input
-                label="Qualità"
-                value={n.qualita}
-                onChange={val => aggiornaArray('nct', i, 'qualita', val)}
-              />
-              <Input
-                label="Classe"
-                value={n.classe}
-                onChange={val => aggiornaArray('nct', i, 'classe', val)}
-              />
-              <Input
-                label="Superficie (mq)"
-                value={n.superficie}
-                onChange={val => aggiornaArray('nct', i, 'superficie', val)}
-              />
+              <Input label="Mappale" value={n.mappale} onChange={val => aggiornaArray('nct', i, 'mappale', val)} />
+              <Input label="Sub" value={n.sub} onChange={val => aggiornaArray('nct', i, 'sub', val)} />
+              <Input label="Qualità" value={n.qualita} onChange={val => aggiornaArray('nct', i, 'qualita', val)} />
+              <Input label="Classe" value={n.classe} onChange={val => aggiornaArray('nct', i, 'classe', val)} />
+              <Input label="Superficie (mq)" value={n.superficie} onChange={val => aggiornaArray('nct', i, 'superficie', val)} />
             </div>
           </div>
         ))}
-        <button
-          onClick={() => aggiungiAllaLista('nct', newNct)}
-          className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors"
-        >
+        <button onClick={() => aggiungiAllaLista('nct', newNct)} className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors">
           + Aggiungi NCT
         </button>
       </div>
@@ -975,9 +678,7 @@ export default function DettaglioPreliminarePage() {
     return (
       <div>
         <SezioneTitle>Provenienza</SezioneTitle>
-        <p className="text-xs text-gray-500 mb-4">
-          Inserisci ogni titolo di provenienza separatamente.
-        </p>
+        <p className="text-xs text-gray-500 mb-4">Inserisci ogni titolo di provenienza separatamente.</p>
         {(contratto.provenienze || []).map((p, i) => (
           <div key={i} className="flex gap-2 mb-2 items-center">
             <input
@@ -987,18 +688,10 @@ export default function DettaglioPreliminarePage() {
               placeholder={`Provenienza ${i + 1}`}
               className="flex-1 border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-            <button
-              onClick={() => rimuoviDallaLista('provenienze', i)}
-              className="text-red-500 text-sm px-2 hover:text-red-700 flex-shrink-0"
-            >
-              ✕
-            </button>
+            <button onClick={() => rimuoviDallaLista('provenienze', i)} className="text-red-500 text-sm px-2 hover:text-red-700 flex-shrink-0">✕</button>
           </div>
         ))}
-        <button
-          onClick={() => aggiungiAllaLista('provenienze', () => '')}
-          className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mt-2"
-        >
+        <button onClick={() => aggiungiAllaLista('provenienze', () => '')} className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mt-2">
           + Aggiungi provenienza
         </button>
       </div>
@@ -1010,9 +703,7 @@ export default function DettaglioPreliminarePage() {
     return (
       <div>
         <SezioneTitle>Urbanistica</SezioneTitle>
-        <p className="text-xs text-gray-500 mb-4">
-          Inserisci ogni titolo abilitativo separatamente (es. permesso di costruire, SCIA, condono).
-        </p>
+        <p className="text-xs text-gray-500 mb-4">Inserisci ogni titolo abilitativo separatamente (es. permesso di costruire, SCIA, condono).</p>
         {(contratto.titoli || []).map((t, i) => (
           <div key={i} className="flex gap-2 mb-2 items-center">
             <input
@@ -1022,18 +713,10 @@ export default function DettaglioPreliminarePage() {
               placeholder={`Titolo abilitativo ${i + 1}`}
               className="flex-1 border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-            <button
-              onClick={() => rimuoviDallaLista('titoli', i)}
-              className="text-red-500 text-sm px-2 hover:text-red-700 flex-shrink-0"
-            >
-              ✕
-            </button>
+            <button onClick={() => rimuoviDallaLista('titoli', i)} className="text-red-500 text-sm px-2 hover:text-red-700 flex-shrink-0">✕</button>
           </div>
         ))}
-        <button
-          onClick={() => aggiungiAllaLista('titoli', () => '')}
-          className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mt-2 mb-6"
-        >
+        <button onClick={() => aggiungiAllaLista('titoli', () => '')} className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mt-2 mb-6">
           + Aggiungi titolo abilitativo
         </button>
 
@@ -1051,7 +734,6 @@ export default function DettaglioPreliminarePage() {
             <option value="assente_mancanza">4 — Agibilità assente e mancanza documentazione (Visto e Piaciuto)</option>
           </select>
         </div>
-
         {ag === 'presente' && (
           <div className="grid grid-cols-3 gap-2">
             <Input label="Comune rilascio" value={contratto.agibilita_comune} onChange={val => aggiorna('agibilita_comune', val)} />
@@ -1059,7 +741,6 @@ export default function DettaglioPreliminarePage() {
             <Input label="Protocollo n." value={contratto.agibilita_protocollo} onChange={val => aggiorna('agibilita_protocollo', val)} />
           </div>
         )}
-
         {ag === 'assente_ottenibile' && (
           <div className="mb-3">
             <label className="block text-xs font-medium text-gray-700 mb-1">Oneri SCA a carico di</label>
@@ -1088,29 +769,15 @@ export default function DettaglioPreliminarePage() {
             onChange={val => aggiorna('ape_classe', val)}
             options={[
               { value: '',   label: '— Seleziona —' },
-              { value: 'A4', label: 'A4' },
-              { value: 'A3', label: 'A3' },
-              { value: 'A2', label: 'A2' },
-              { value: 'A1', label: 'A1' },
-              { value: 'B',  label: 'B' },
-              { value: 'C',  label: 'C' },
-              { value: 'D',  label: 'D' },
-              { value: 'E',  label: 'E' },
-              { value: 'F',  label: 'F' },
-              { value: 'G',  label: 'G' },
+              { value: 'A4', label: 'A4' }, { value: 'A3', label: 'A3' },
+              { value: 'A2', label: 'A2' }, { value: 'A1', label: 'A1' },
+              { value: 'B',  label: 'B'  }, { value: 'C',  label: 'C'  },
+              { value: 'D',  label: 'D'  }, { value: 'E',  label: 'E'  },
+              { value: 'F',  label: 'F'  }, { value: 'G',  label: 'G'  },
             ]}
           />
-          <Input
-            label="Codice APE"
-            value={contratto.ape_codice}
-            onChange={val => aggiorna('ape_codice', val)}
-          />
-          <Input
-            label="Scadenza"
-            type="date"
-            value={contratto.ape_scadenza}
-            onChange={val => aggiorna('ape_scadenza', val)}
-          />
+          <Input label="Codice APE" value={contratto.ape_codice} onChange={val => aggiorna('ape_codice', val)} />
+          <Input label="Scadenza" type="date" value={contratto.ape_scadenza} onChange={val => aggiorna('ape_scadenza', val)} />
         </Grid3>
       </div>
     )
@@ -1120,84 +787,30 @@ export default function DettaglioPreliminarePage() {
     return (
       <div>
         <SezioneTitle>Prezzo e Pagamento</SezioneTitle>
-
         <SottotitoloSezione>Prezzo totale</SottotitoloSezione>
         <Grid2>
-          <Input
-            label="Importo (€)"
-            value={contratto.prezzo_totale_euro}
-            onChange={val => aggiorna('prezzo_totale_euro', val)}
-            placeholder="es. 250000"
-          />
-          <Input
-            label="In lettere"
-            value={contratto.prezzo_totale_lettere}
-            onChange={val => aggiorna('prezzo_totale_lettere', val)}
-            placeholder="es. duecentocinquantamila"
-          />
+          <Input label="Importo (€)" value={contratto.prezzo_totale_euro} onChange={val => aggiorna('prezzo_totale_euro', val)} placeholder="es. 250000" />
+          <Input label="In lettere" value={contratto.prezzo_totale_lettere} onChange={val => aggiorna('prezzo_totale_lettere', val)} placeholder="es. duecentocinquantamila" />
         </Grid2>
-
         <SottotitoloSezione>Caparra confirmatoria</SottotitoloSezione>
         <Grid2>
-          <Input
-            label="Importo (€)"
-            value={contratto.caparra_totale_euro}
-            onChange={val => aggiorna('caparra_totale_euro', val)}
-            placeholder="es. 25000"
-          />
-          <Input
-            label="In lettere"
-            value={contratto.caparra_totale_lettere}
-            onChange={val => aggiorna('caparra_totale_lettere', val)}
-            placeholder="es. venticinquemila"
-          />
+          <Input label="Importo (€)" value={contratto.caparra_totale_euro} onChange={val => aggiorna('caparra_totale_euro', val)} placeholder="es. 25000" />
+          <Input label="In lettere" value={contratto.caparra_totale_lettere} onChange={val => aggiorna('caparra_totale_lettere', val)} placeholder="es. venticinquemila" />
         </Grid2>
-
         <SottotitoloSezione>Saldo al rogito</SottotitoloSezione>
         <Grid2>
-          <Input
-            label="Importo (€)"
-            value={contratto.saldo_euro}
-            onChange={val => aggiorna('saldo_euro', val)}
-            placeholder="es. 225000"
-          />
-          <Input
-            label="In lettere"
-            value={contratto.saldo_lettere}
-            onChange={val => aggiorna('saldo_lettere', val)}
-            placeholder="es. duecentoventicinquemila"
-          />
+          <Input label="Importo (€)" value={contratto.saldo_euro} onChange={val => aggiorna('saldo_euro', val)} placeholder="es. 225000" />
+          <Input label="In lettere" value={contratto.saldo_lettere} onChange={val => aggiorna('saldo_lettere', val)} placeholder="es. duecentoventicinquemila" />
         </Grid2>
-
         <SottotitoloSezione>Assegni</SottotitoloSezione>
         {(contratto.assegni || []).map((a, i) => (
           <div key={i} className="flex gap-2 mb-2 items-end">
-            <div className="flex-1">
-              <Input
-                label="Banca"
-                value={a.banca}
-                onChange={val => aggiornaArray('assegni', i, 'banca', val)}
-              />
-            </div>
-            <div className="flex-1">
-              <Input
-                label="Importo (€)"
-                value={a.importo}
-                onChange={val => aggiornaArray('assegni', i, 'importo', val)}
-              />
-            </div>
-            <button
-              onClick={() => rimuoviDallaLista('assegni', i)}
-              className="text-red-500 text-sm mb-3 px-1 hover:text-red-700 flex-shrink-0"
-            >
-              ✕
-            </button>
+            <div className="flex-1"><Input label="Banca" value={a.banca} onChange={val => aggiornaArray('assegni', i, 'banca', val)} /></div>
+            <div className="flex-1"><Input label="Importo (€)" value={a.importo} onChange={val => aggiornaArray('assegni', i, 'importo', val)} /></div>
+            <button onClick={() => rimuoviDallaLista('assegni', i)} className="text-red-500 text-sm mb-3 px-1 hover:text-red-700 flex-shrink-0">✕</button>
           </div>
         ))}
-        <button
-          onClick={() => aggiungiAllaLista('assegni', newAssegno)}
-          className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mt-1"
-        >
+        <button onClick={() => aggiungiAllaLista('assegni', newAssegno)} className="w-full py-2 border-2 border-dashed border-gray-300 text-gray-500 text-sm rounded-lg hover:border-gray-400 hover:text-gray-700 transition-colors mt-1">
           + Aggiungi assegno
         </button>
       </div>
@@ -1209,47 +822,19 @@ export default function DettaglioPreliminarePage() {
       <div>
         <SezioneTitle>Rogito</SezioneTitle>
         <Grid2>
-          <Input
-            label="Data limite rogito"
-            type="date"
-            value={contratto.rogito_data_limite}
-            onChange={val => aggiorna('rogito_data_limite', val)}
-          />
+          <Input label="Data limite rogito" type="date" value={contratto.rogito_data_limite} onChange={val => aggiorna('rogito_data_limite', val)} />
           <div />
         </Grid2>
-
         <SottotitoloSezione>Notaio</SottotitoloSezione>
         <Grid3>
-          <Input
-            label="Cognome e Nome"
-            value={contratto.notaio_cognome_nome}
-            onChange={val => aggiorna('notaio_cognome_nome', val)}
-          />
-          <Input
-            label="Comune"
-            value={contratto.notaio_comune}
-            onChange={val => aggiorna('notaio_comune', val)}
-          />
-          <Input
-            label="Via / Studio"
-            value={contratto.notaio_via}
-            onChange={val => aggiorna('notaio_via', val)}
-          />
+          <Input label="Cognome e Nome" value={contratto.notaio_cognome_nome} onChange={val => aggiorna('notaio_cognome_nome', val)} />
+          <Input label="Comune" value={contratto.notaio_comune} onChange={val => aggiorna('notaio_comune', val)} />
+          <Input label="Via / Studio" value={contratto.notaio_via} onChange={val => aggiorna('notaio_via', val)} />
         </Grid3>
-
         <SottotitoloSezione>Dati preliminare</SottotitoloSezione>
         <Grid2>
-          <Input
-            label="Luogo di stipula"
-            value={contratto.preliminare_luogo}
-            onChange={val => aggiorna('preliminare_luogo', val)}
-          />
-          <Input
-            label="Data di stipula"
-            type="date"
-            value={contratto.preliminare_data}
-            onChange={val => aggiorna('preliminare_data', val)}
-          />
+          <Input label="Luogo di stipula" value={contratto.preliminare_luogo} onChange={val => aggiorna('preliminare_luogo', val)} />
+          <Input label="Data di stipula" type="date" value={contratto.preliminare_data} onChange={val => aggiorna('preliminare_data', val)} />
         </Grid2>
       </div>
     )
@@ -1259,7 +844,6 @@ export default function DettaglioPreliminarePage() {
     return (
       <div>
         <SezioneTitle>Fiscale</SezioneTitle>
-
         <SottotitoloSezione>Regime fiscale dell'acquisto</SottotitoloSezione>
         <div className="mb-5">
           <label className="block text-xs font-medium text-gray-700 mb-1">Tipo di imposizione</label>
@@ -1272,7 +856,6 @@ export default function DettaglioPreliminarePage() {
             <option value="iva">IVA</option>
           </select>
         </div>
-
         <SottotitoloSezione>Qualifica fiscale per unità immobiliare</SottotitoloSezione>
         <p className="text-xs text-gray-500 mb-3">Assegna la qualifica fiscale a ciascuna unità catastale (NCEU).</p>
         {(contratto.nceu || []).length === 0 && (
@@ -1280,25 +863,20 @@ export default function DettaglioPreliminarePage() {
         )}
         {(contratto.nceu || []).map((n, i) => (
           <div key={i} className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-3">
-            <p className="text-xs font-medium text-gray-600 mb-2">
-              Unità {i + 1} — Mappale {n.mappale || '—'} Sub {n.sub || '—'} Cat. {n.cat || '—'}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Qualifica fiscale</label>
-                <select
-                  value={n.tipo_acquisto || 'prima_casa'}
-                  onChange={e => aggiornaArray('nceu', i, 'tipo_acquisto', e.target.value)}
-                  className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="prima_casa">Prima casa</option>
-                  <option value="seconda_casa">Seconda casa</option>
-                </select>
-              </div>
+            <p className="text-xs font-medium text-gray-600 mb-2">Unità {i + 1} — Mappale {n.mappale || '—'} Sub {n.sub || '—'} Cat. {n.cat || '—'}</p>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Qualifica fiscale</label>
+              <select
+                value={n.tipo_acquisto || 'prima_casa'}
+                onChange={e => aggiornaArray('nceu', i, 'tipo_acquisto', e.target.value)}
+                className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="prima_casa">Prima casa</option>
+                <option value="seconda_casa">Seconda casa</option>
+              </select>
             </div>
           </div>
         ))}
-
         <SottotitoloSezione>Detrazioni per ristrutturazione</SottotitoloSezione>
         <div className="mb-3">
           <label className="block text-xs font-medium text-gray-700 mb-1">Le detrazioni maturate (art. 16-bis TUIR)</label>
@@ -1331,21 +909,12 @@ export default function DettaglioPreliminarePage() {
     }
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // Stati di attesa e errore
-  // ─────────────────────────────────────────────────────────────────────────
-
   if (errore) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center max-w-sm">
           <p className="text-red-600 mb-4 text-sm">{errore}</p>
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="text-blue-600 underline text-sm"
-          >
-            Torna alla dashboard
-          </button>
+          <button onClick={() => router.push('/dashboard')} className="text-blue-600 underline text-sm">Torna alla dashboard</button>
         </div>
       </div>
     )
@@ -1360,75 +929,39 @@ export default function DettaglioPreliminarePage() {
   }
 
   const tipoLabel =
-    tipo === 'appartamento'      ? 'Appartamento' :
-    tipo === 'villa'             ? 'Villa / Casa indipendente' :
-    tipo === 'villetta_schiera'  ? 'Villetta a schiera' :
-    tipo === 'casa_corte'        ? 'Casa di corte' :
+    tipo === 'appartamento'     ? 'Appartamento' :
+    tipo === 'villa'            ? 'Villa / Casa indipendente' :
+    tipo === 'villetta_schiera' ? 'Villetta a schiera' :
+    tipo === 'casa_corte'       ? 'Casa di corte' :
     tipo || 'Preliminare'
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // Render principale
-  // ─────────────────────────────────────────────────────────────────────────
 
   return (
     <div className="flex flex-col min-h-screen bg-gray-50">
 
-      {/* Header sticky */}
       <header className="sticky top-0 z-10 bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
         <div className="flex items-center justify-between">
-
           <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={() => router.push('/dashboard')}
-              className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 whitespace-nowrap"
-            >
+            <button onClick={() => router.push('/dashboard')} className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 whitespace-nowrap">
               ← Dashboard
             </button>
             <span className="text-gray-300 flex-shrink-0">|</span>
-            <span className="text-sm font-medium text-gray-800 truncate">
-              {tipoLabel}
-            </span>
-            {salvato && (
-              <span className="text-xs text-green-600 font-medium whitespace-nowrap flex-shrink-0">
-                ✓ Salvato
-              </span>
-            )}
-            {!salvato && (
-              <span className="text-xs text-amber-500 font-medium whitespace-nowrap flex-shrink-0">
-                ● Modificato
-              </span>
-            )}
+            <span className="text-sm font-medium text-gray-800 truncate">{tipoLabel}</span>
+            {salvato && <span className="text-xs text-green-600 font-medium whitespace-nowrap flex-shrink-0">✓ Salvato</span>}
+            {!salvato && <span className="text-xs text-amber-500 font-medium whitespace-nowrap flex-shrink-0">● Modificato</span>}
           </div>
-
           <div className="flex items-center gap-2 flex-shrink-0 ml-4">
-            <button
-              onClick={() => salva()}
-              className="px-3 py-1.5 bg-gray-800 text-white text-xs font-medium rounded-md hover:bg-gray-700 transition-colors"
-            >
-              Salva ora
-            </button>
-            <button
-              onClick={generaWord}
-              disabled={generandoWord}
-              className="px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
+            <button onClick={() => salva()} className="px-3 py-1.5 bg-gray-800 text-white text-xs font-medium rounded-md hover:bg-gray-700 transition-colors">Salva ora</button>
+            <button onClick={generaWord} disabled={generandoWord} className="px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
               {generandoWord ? 'Generazione…' : 'Genera Word (Bollo)'}
             </button>
-            <button
-              onClick={generaPdf}
-              disabled={generandoPdf}
-              className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
+            <button onClick={generaPdf} disabled={generandoPdf} className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
               {generandoPdf ? 'Generazione…' : 'Genera PDF'}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Body: sidebar + contenuto */}
       <div className="flex flex-1 overflow-hidden">
-
-        {/* Sidebar */}
         <aside className="w-48 bg-white border-r border-gray-200 overflow-y-auto flex-shrink-0">
           <nav className="py-3">
             {sezioni.map((s, idx) => (
@@ -1441,16 +974,13 @@ export default function DettaglioPreliminarePage() {
                     : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                 }`}
               >
-                <span className="text-xs text-gray-400 w-4 flex-shrink-0">
-                  {idx + 1}
-                </span>
+                <span className="text-xs text-gray-400 w-4 flex-shrink-0">{idx + 1}</span>
                 {s.label}
               </button>
             ))}
           </nav>
         </aside>
 
-        {/* Contenuto principale */}
         <main className="flex-1 overflow-y-auto p-6">
           <div className="max-w-3xl">
             {renderSezione()}
